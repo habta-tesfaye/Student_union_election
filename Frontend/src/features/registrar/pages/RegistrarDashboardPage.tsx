@@ -1,5 +1,6 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import "./RegistrarDashboardPage.css";
 
 import { useAuthContext } from "../../../context/AuthContext";
 import { api } from "../../../services/api";
@@ -113,6 +114,10 @@ export default function RegistrarDashboardPage() {
 
   const csvInputRef = useRef<HTMLInputElement>(null);
 
+  // Pagination state
+  const [currentPage, setCurrentPage] = useState(1);
+  const pageSize = 10;
+
   /**
    * Retrieve all registered students.
    */
@@ -169,6 +174,40 @@ export default function RegistrarDashboardPage() {
       return searchableText.includes(searchValue);
     });
   }, [students, search]);
+
+  /**
+   * Reset pagination when the search changes.
+   */
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [search]);
+
+  /**
+   * Calculate pagination.
+   */
+  const totalPages = Math.max(
+    1,
+    Math.ceil(filteredStudents.length / pageSize)
+  );
+
+  const paginatedStudents = useMemo(() => {
+    const startIndex = (currentPage - 1) * pageSize;
+
+    return filteredStudents.slice(
+      startIndex,
+      startIndex + pageSize
+    );
+  }, [filteredStudents, currentPage]);
+
+  const firstStudentIndex =
+    filteredStudents.length === 0
+      ? 0
+      : (currentPage - 1) * pageSize + 1;
+
+  const lastStudentIndex = Math.min(
+    currentPage * pageSize,
+    filteredStudents.length
+  );
 
   const displayName = user
     ? [user.firstName, user.middleName, user.lastName]
@@ -636,54 +675,101 @@ export default function RegistrarDashboardPage() {
           ) : filteredStudents.length === 0 ? (
             <p>No students match your search.</p>
           ) : (
-            <div className="dashboard-table-wrapper">
-              <table className="dashboard-table">
-                <thead>
-                  <tr>
-                    <th>Student ID</th>
-                    <th>Full name</th>
-                    <th>Department</th>
-                    <th>Year / Section</th>
-                    <th>GPA</th>
-                    <th>Status</th>
-                    <th>Action</th>
-                  </tr>
-                </thead>
-
-                <tbody>
-                  {filteredStudents.map((student) => (
-                    <tr key={student._id}>
-                      <td>{student.studentId}</td>
-
-                      <td>
-                        {[
-                          student.firstName,
-                          student.middleName,
-                          student.lastName,
-                        ]
-                          .filter(Boolean)
-                          .join(" ")}
-                      </td>
-
-                      <td>{student.department || "—"}</td>
-                      <td>{student.yearSection || "—"}</td>
-                      <td>{student.gpa ?? "—"}</td>
-                      <td>{student.status || "—"}</td>
-
-                      <td>
-                        <button
-                          className="registrar-edit-button"
-                          type="button"
-                          onClick={() => openEditForm(student)}
-                        >
-                          Edit
-                        </button>
-                      </td>
+            <>
+              <div className="dashboard-table-wrapper">
+                <table className="dashboard-table">
+                  <thead>
+                    <tr>
+                      <th>Student ID</th>
+                      <th>Full name</th>
+                      <th>Department</th>
+                      <th>Year / Section</th>
+                      <th>GPA</th>
+                      <th>Status</th>
+                      <th>Action</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                  </thead>
+
+                  <tbody>
+                    {paginatedStudents.map((student) => (
+                      <tr key={student._id}>
+                        <td>{student.studentId}</td>
+
+                        <td>
+                          {[
+                            student.firstName,
+                            student.middleName,
+                            student.lastName,
+                          ]
+                            .filter(Boolean)
+                            .join(" ")}
+                        </td>
+
+                        <td>{student.department || "—"}</td>
+                        <td>{student.yearSection || "—"}</td>
+                        <td>{student.gpa ?? "—"}</td>
+
+                        <td>
+                          <span className="registrar-status">
+                            {student.status || "—"}
+                          </span>
+                        </td>
+
+                        <td>
+                          <button
+                            className="registrar-edit-button"
+                            type="button"
+                            onClick={() => openEditForm(student)}
+                          >
+                            Edit
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+
+              {/* Student pagination */}
+              <div className="registrar-pagination">
+                <span className="registrar-pagination-info">
+                  Showing {firstStudentIndex}–{lastStudentIndex} of{" "}
+                  {filteredStudents.length} students
+                </span>
+
+                <div className="registrar-pagination-buttons">
+                  <button
+                    type="button"
+                    className="registrar-page-button"
+                    disabled={currentPage === 1}
+                    onClick={() =>
+                      setCurrentPage((page) =>
+                        Math.max(1, page - 1)
+                      )
+                    }
+                  >
+                    Previous
+                  </button>
+
+                  <span className="registrar-page-number">
+                    Page {currentPage} of {totalPages}
+                  </span>
+
+                  <button
+                    type="button"
+                    className="registrar-page-button"
+                    disabled={currentPage >= totalPages}
+                    onClick={() =>
+                      setCurrentPage((page) =>
+                        Math.min(totalPages, page + 1)
+                      )
+                    }
+                  >
+                    Next
+                  </button>
+                </div>
+              </div>
+            </>
           )}
         </section>
 
